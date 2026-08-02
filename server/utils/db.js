@@ -16,3 +16,7 @@ export const client = new MongoClient(connectionString, {
 
 // กำหนดให้ DB ที่จะใช้งานคือ "practice-mongo"
 export const db = client.db("practice-mongo");
+
+export const connectDatabase = async () => {
+  await client.connect();
+};

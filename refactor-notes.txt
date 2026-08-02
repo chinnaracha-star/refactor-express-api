@@ -1,0 +1,166 @@
+สรุปการ Refactor Express API
+=============================
+
+โปรเจกต์นี้ถูกแยกโค้ด API สินค้าออกเป็นหลายชั้น เพื่อให้อ่านง่าย แก้ง่าย และแต่ละไฟล์มีหน้าที่ชัดเจน
+
+
+1. app.js
+---------
+ไฟล์หลักสำหรับเริ่มต้น Express Server
+
+สิ่งที่ทำในไฟล์นี้:
+- import express และ cors
+- เชื่อมต่อฐานข้อมูลผ่าน connectDatabase() จาก utils/db.js
+- ตั้งค่า middleware หลัก:
+  - cors()
+  - express.json()
+  - express.urlencoded({ extended: true })
+- ผูก route สินค้าด้วย app.use("/products", productRoute)
+- มี GET / สำหรับตอบ "Hello World!"
+- start server ที่ port 4001
+
+
+2. utils/db.js
+--------------
+ไฟล์สำหรับจัดการการเชื่อมต่อ MongoDB
+
+สิ่งที่ทำในไฟล์นี้:
+- สร้าง MongoClient
+- กำหนด database เป็น practice-mongo
+- export db เพื่อให้ repository ใช้งาน
+- export connectDatabase() เพื่อให้ app.js เรียกตอนเริ่ม server
+
+
+3. routes/productRoute.js
+-------------------------
+ไฟล์สำหรับรวม route ทั้งหมดของสินค้า
+
+Routes ที่มี:
+- GET /products
+  ใช้ดูสินค้าทั้งหมด
+
+- GET /products/:id
+  ใช้ดูสินค้าตาม id
+
+- POST /products
+  ใช้สร้างสินค้า และผ่าน validateProduct ก่อนเข้า controller
+
+- PUT /products/:id
+  ใช้แก้ไขสินค้า และผ่าน validateProduct ก่อนเข้า controller
+
+- DELETE /products/:id
+  ใช้ลบสินค้า
+
+
+4. middlewares/productValidation.js
+-----------------------------------
+ไฟล์สำหรับตรวจสอบข้อมูลสินค้าที่ส่งมาทาง req.body
+
+Middleware ที่มี:
+- validateProduct
+
+ใช้กับ:
+- POST /products
+- PUT /products/:id
+
+Validation ที่ตรวจ:
+- name ต้องเป็น string และไม่ใช่ค่าว่าง
+- price ต้องเป็น number และมากกว่า 0
+- image ต้องเป็น string และไม่ใช่ค่าว่าง
+- description ต้องเป็น string, ไม่ใช่ค่าว่าง, และยาวอย่างน้อย 10 ตัวอักษร
+- category ต้องเป็น string และไม่ใช่ค่าว่าง
+
+ถ้า validation ไม่ผ่าน จะตอบกลับ status 400 พร้อม message error
+
+
+5. controllers/productController.js
+-----------------------------------
+ไฟล์สำหรับรับ req/res และจัดรูปแบบ response
+
+Controller methods ที่มี:
+- getAllProducts(req, res)
+- getProductById(req, res)
+- createProduct(req, res)
+- updateProduct(req, res)
+- deleteProduct(req, res)
+
+หน้าที่ของ controller:
+- อ่าน input จาก req.params, req.query, req.body
+- สร้าง Input DTO สำหรับ POST และ PUT
+- เรียก service เท่านั้น
+- จัดรูปแบบ response ด้วย res.json()
+- จัดการ error response
+
+Input DTO สำหรับ POST และ PUT รับเฉพาะ:
+- name
+- price
+- image
+- description
+- category
+
+Output DTO สำหรับ POST และ PUT ส่งกลับเฉพาะ:
+- name
+- price
+- image
+- description
+- category
+
+
+6. services/productService.js
+-----------------------------
+ไฟล์สำหรับ business logic ของสินค้า
+
+Service functions ที่มี:
+- getAllProducts(name, category)
+- getProductById(id)
+- createProduct(productData)
+- updateProduct(id, productData)
+- deleteProduct(id)
+
+Business logic ที่อยู่ใน service:
+- สร้าง query สำหรับค้นหาสินค้าจาก name/keywords และ category
+- เติม created_at ตอนสร้างสินค้า
+- เติม modified_at ตอนแก้ไขสินค้า
+
+Service เรียก repository เท่านั้น และไม่ใช้ db.collection() โดยตรง
+
+
+7. repositories/productRepository.js
+------------------------------------
+ไฟล์สำหรับสื่อสารกับ MongoDB โดยตรง
+
+Repository functions ที่มี:
+- findAll(query)
+- findById(id)
+- create(productData)
+- update(id, productData)
+- delete(id)
+
+หน้าที่ของ repository:
+- ใช้ db.collection("products")
+- query ข้อมูลจาก MongoDB
+- insert, update, delete ข้อมูลใน MongoDB
+- แปลง id ที่เป็น string ให้เป็น ObjectId ภายใน repository
+
+
+Flow การทำงานโดยรวม
+-------------------
+Request จาก client
+-> app.js
+-> routes/productRoute.js
+-> middlewares/productValidation.js เฉพาะ POST และ PUT
+-> controllers/productController.js
+-> services/productService.js
+-> repositories/productRepository.js
+-> MongoDB
+
+
+สรุปสั้น ๆ
+----------
+- app.js ใช้เริ่ม server และตั้งค่า middleware หลัก
+- route ใช้กำหนด path
+- middleware ใช้ validate input
+- controller ใช้รับ req/res และจัด DTO
+- service ใช้จัดการ business logic
+- repository ใช้คุยกับ MongoDB
+- utils/db.js ใช้เชื่อมต่อ database
